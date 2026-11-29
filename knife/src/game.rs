@@ -557,7 +557,7 @@ pub struct Game {
     /// the exe's app random source (sub_A8F90)
     app_rng: crate::fx::TinyMt,
     pub skip: bool,
-    /// skip was stopped by unread text; stays off until the skip key is released
+    /// skip was stopped by unread text; stays off until the skip key is released (see `set_skip`)
     skip_blocked: bool,
     /// debug: skip never stops at unread text (not persisted)
     pub skip_all: bool,
@@ -1188,9 +1188,11 @@ impl Game {
         }
     }
 
-    /// Hold-to-skip input; skipping stays blocked after hitting unread text until released.
+    /// Hold-to-skip input; skipping stays blocked after hitting unread text until released. Witch on the Holy
+    /// Night drops the block outside its story movies and staff roll, so a held skip goes on at the next read
+    /// message (`skip_held_off` keeps it off the unread one).
     pub fn set_skip(&mut self, held: bool) {
-        if !held {
+        if !held || (crate::assets::witch() && !self.mode_task()) {
             self.skip_blocked = false;
         }
         self.skip = held && !self.skip_blocked && !self.skip_held_off();
@@ -1198,8 +1200,9 @@ impl Game {
 
     /// Witch on the Holy Night with read-only skip: the message being shown is unread, so a held skip neither
     /// starts nor speeds the game up (witch_ja 2060de10, sub_221F0: whenever the fast skip is on and sub_35DC0
-    /// finds the message unread, it goes off and the frame's speed is 1). Story movies and the staff roll
-    /// keep their own held-button speed.
+    /// finds the message unread, it goes off and the frame's speed is 1). Nothing latches: the held ZR starts it
+    /// again every frame, so it resumes once a read message is up. Story movies and the staff roll keep their
+    /// own held-button speed.
     pub fn skip_held_off(&self) -> bool {
         crate::assets::witch()
             && !self.settings.skip_unread
