@@ -1193,7 +1193,23 @@ impl Game {
         if !held {
             self.skip_blocked = false;
         }
-        self.skip = held && !self.skip_blocked;
+        self.skip = held && !self.skip_blocked && !self.skip_held_off();
+    }
+
+    /// Witch on the Holy Night with read-only skip: the message being shown is unread, so a held skip neither
+    /// starts nor speeds the game up (witch_ja 2060de10, sub_221F0: whenever the fast skip is on and sub_35DC0
+    /// finds the message unread, it goes off and the frame's speed is 1). Story movies and the staff roll
+    /// keep their own held-button speed.
+    pub fn skip_held_off(&self) -> bool {
+        crate::assets::witch()
+            && !self.settings.skip_unread
+            && !self.skip_all
+            && !self.mode_task()
+            && self.read_key.is_some_and(|k| !self.is_read(k))
+    }
+
+    fn is_read(&self, (i, s): (usize, u8)) -> bool {
+        self.read.get(i).is_some_and(|&r| r != 0 && s <= r)
     }
 
     /// A `_ZMsssmm` message starts (script_dispatch 0x78070 / 0x78894): the previous message becomes read
@@ -1210,7 +1226,7 @@ impl Game {
             self.line_read = false;
             return;
         };
-        let was = self.read.get(i).is_some_and(|&r| r != 0 && s <= r);
+        let was = self.is_read((i, s));
         self.line_read = was;
         if !was && self.skip && !self.settings.skip_unread && !self.skip_all {
             tracing::info!("skip stopped at unread message {name}");
@@ -1376,7 +1392,13 @@ impl Game {
             self.witch_duck(dt);
         }
         for i in 0..self.speed.max(1) {
+            let was_blocked = self.skip_blocked;
             self.update_step(r, dt, i == 0);
+            // the unread message that stops the skip starts at normal speed: the frame's other steps are dropped
+            if !was_blocked && self.skip_blocked && crate::assets::witch() {
+                self.speed = 1;
+                break;
+            }
         }
         if !self.paused {
             self.step_read_fades(dt);
