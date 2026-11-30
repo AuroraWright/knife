@@ -659,6 +659,13 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            // Wayland sends no key release to a window that loses the focus: let go of a held Ctrl
+            WindowEvent::Focused(false) if self.ctrl => {
+                self.ctrl = false;
+                if let Some(g) = &mut self.game {
+                    g.set_skip(false);
+                }
+            }
             WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } if self.scripted => {}
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x, position.y);
