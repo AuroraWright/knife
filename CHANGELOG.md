@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- Witch on the Holy Night: when only read text is skipped, a skip now drops to normal speed at an unread message
+  (looping backgrounds and effects no longer race while the button is held) and no longer starts on one. A skip
+  still held goes on by itself at the next read message.
+- A skip held with Ctrl now ends when the window loses the focus; under Wayland it went on until unread text.
+
 ## 0.9.10 (2026-10-31)
 
 - The Japanese release follows the Switch's update 1.0.3, which brings it close to the overseas release:

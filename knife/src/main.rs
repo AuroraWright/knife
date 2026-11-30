@@ -238,6 +238,8 @@ struct App {
     wasd: [bool; 4],
     /// K / L held: the right stick up / down at full tilt
     kl: [bool; 2],
+    /// Left Ctrl held: the keyboard's skip key
+    ctrl: bool,
     /// --keys given: the real pointer is ignored, so a scripted run does not follow the mouse over its window
     scripted: bool,
     /// The game language the window title was last set for (`Assets::title`)
@@ -450,7 +452,9 @@ impl App {
         let (held, advance) = ui.held_input();
         g.set_held(held, advance);
         g.flow_replay = ui.flow_replay();
-        if self.cli.hold_skip {
+        // (Witch on the Holy Night resumes a held skip past unread text, so Ctrl, which reports only its press
+        // and release, is set every frame like the triggers)
+        if self.cli.hold_skip || (self.ctrl && assets::witch()) {
             g.set_skip(ui.in_game());
         }
         // --save-pc and --skip keep skipping past what stops a skip on the way (a TOMP movie, sub_6EF30)
@@ -655,6 +659,13 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            // Wayland sends no key release to a window that loses the focus: let go of a held Ctrl
+            WindowEvent::Focused(false) if self.ctrl => {
+                self.ctrl = false;
+                if let Some(g) = &mut self.game {
+                    g.set_skip(false);
+                }
+            }
             WindowEvent::CursorMoved { .. } | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } if self.scripted => {}
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x, position.y);
@@ -763,7 +774,10 @@ impl ApplicationHandler for App {
                     return;
                 }
                 match code {
-                    KeyCode::ControlLeft => g.set_skip(pressed && ui.in_game()),
+                    KeyCode::ControlLeft => {
+                        self.ctrl = pressed;
+                        g.set_skip(pressed && ui.in_game());
+                    }
                     KeyCode::KeyF if pressed && !repeat => {
                         if let Some(w) = &self.window {
                             let fs = w.fullscreen().is_some();
@@ -832,6 +846,7 @@ fn main() -> Result<()> {
         gamepads: gamepad::Gamepads::new(),
         wasd: [false; 4],
         kl: [false; 2],
+        ctrl: false,
         scripted,
         title_language: None,
         occluded: false,

@@ -967,9 +967,12 @@ impl Ui {
         // forward: skip at the speed (unread text still stops it unless the config allows it);
         // backward: rewind, one ring entry a frame without running the script
         let fwd = if panel_skip { 64 } else { zr.unwrap_or(speed.max(0) as u32) };
+        // an unread message holds the skip off (read-only skip): normal speed, no skip icon
+        let mut held_off = false;
         if game.skip_mode && self.screen == Screen::Game {
             // R skip mode: on until B, R again, or unread text stops the skip
             game.set_skip(true);
+            held_off = game.skip_held_off();
             if !game.skip {
                 game.skip_mode = false;
                 game.set_skip(false);
@@ -979,11 +982,15 @@ impl Ui {
             game.speed = if fwd > 0 { fwd } else { 64 };
         } else if fwd > 0 {
             game.set_skip(true);
+            held_off = game.skip_held_off();
             game.speed = fwd;
             self.touch.drag_skip = true;
         } else if self.touch.drag_skip {
             self.touch.drag_skip = false;
             game.set_skip(false);
+            game.speed = 1;
+        }
+        if held_off {
             game.speed = 1;
         }
         // (the held panel button rewinds from its first frame, at speed 0 for the first 8: sub_814C0 ignores
@@ -1049,7 +1056,7 @@ impl Ui {
         // while skipping fast (off_AE0670)
         self.touch.mode_icon = if rewinding {
             2
-        } else if self.touch.drag_skip && in_game {
+        } else if self.touch.drag_skip && in_game && !held_off {
             3
         } else if game.skip_mode {
             5
